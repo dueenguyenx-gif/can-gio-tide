@@ -64,8 +64,7 @@ button:focus-visible{outline:2px solid var(--sky);outline-offset:2px}
   <h1>Thủy triều Cần Giờ</h1>
   <p class="sub" id="where">Đang tính thủy triều…</p>
   <div class="status" id="status"></div>
-  <div class="seg" id="spans" role="group" aria-label="Khoảng thời gian"><button data-h="24">24 giờ</button><button data-h="72">3 ngày</button><button data-h="120">5 ngày</button></div>
-  <p class="note" style="margin:8px 0 0">Chạm hoặc kéo trên biểu đồ để xem mực nước ở thời điểm bất kỳ.</p>
+  <p class="note" style="margin:20px 0 0">Chạm hoặc kéo trên biểu đồ để xem mực nước ở thời điểm bất kỳ.</p>
   <div class="fig"><svg id="chart" role="img" aria-label="Biểu đồ mực nước triều theo giờ"></svg></div>
   <div class="bar"><button id="refresh">Làm mới</button><span id="upd"></span></div>
 </div>
@@ -146,7 +145,7 @@ function render(){
 }
 
 const svg=$('chart');
-let span=24;try{const v=+localStorage.getItem('cg-span');if([24,72,120].includes(v))span=v}catch(e){}
+const span=24;
 function setSpan(v){span=v;try{localStorage.setItem('cg-span',v)}catch(e){}
   document.querySelectorAll('#spans button').forEach(b=>b.setAttribute('aria-pressed',+b.dataset.h===v));draw()}
 let pick=null,sc=null;
@@ -198,7 +197,7 @@ function pickAt(ev){if(!sc)return;const r=svg.getBoundingClientRect(),x=ev.clien
 svg.addEventListener('pointerdown',e=>{svg.setPointerCapture(e.pointerId);pickAt(e)});
 svg.addEventListener('pointermove',e=>{if(e.buttons||e.pointerType==='mouse')pickAt(e)});
 svg.addEventListener('pointerleave',e=>{if(e.pointerType==='mouse'){pick=null;draw()}});
-document.querySelectorAll('#spans button').forEach(b=>b.addEventListener('click',()=>setSpan(+b.dataset.h)));setSpan(span);
+
 const ro=new ResizeObserver(draw);ro.observe(svg);
 $('refresh').addEventListener('click',load);
 setInterval(()=>data&&render(),60e3);
