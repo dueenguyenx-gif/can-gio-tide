@@ -29,7 +29,7 @@ h1{font-weight:300;font-size:clamp(32px,6vw,48px);line-height:1.05;margin:0}
 .card{border-top:1px solid var(--line);padding-top:10px}
 .card .k{color:var(--mute);font-size:14px}
 .card .v{font-size:clamp(23px,5vw,36px);font-weight:600;line-height:1.1;white-space:nowrap}
-.card .s{color:var(--mute);font-size:14px;white-space:nowrap}
+.card .s{color:var(--mute);font-size:14px}
 .ok{color:var(--green)}.up{color:var(--sky)}.down{color:var(--pink)}
 .seg{display:flex;gap:6px;margin-top:20px}.seg button{min-height:40px;padding:0 14px}.seg button[aria-pressed=true]{background:var(--sky);color:var(--bg);border-color:var(--sky);font-weight:600}
 .tl{display:grid;grid-template-columns:4.6em minmax(0,1fr);gap:8px 10px;align-items:center;margin-top:6px}
@@ -45,6 +45,10 @@ h1{font-weight:300;font-size:clamp(32px,6vw,48px);line-height:1.05;margin:0}
 .days{display:flex;gap:6px;margin-top:20px;overflow-x:auto;padding-bottom:4px;scrollbar-width:none}.days::-webkit-scrollbar{display:none}
 .days button{flex:none;display:flex;flex-direction:column;align-items:center;justify-content:center;min-height:52px;min-width:64px;padding:4px 10px;line-height:1.15;font-size:14px}
 .days button span{font-size:12px;color:var(--mute)}.days button[aria-pressed=true]{background:var(--sky);color:var(--bg);border-color:var(--sky)}.days button[aria-pressed=true] span{color:var(--bg)}
+.days button .lu{display:flex;align-items:center;gap:3px;margin-top:2px;color:#f4e7b5}.days button[aria-pressed=true] .lu{color:var(--bg)}
+.days button em{font-style:normal;font-size:11px;margin-top:2px;padding:0 6px;border-radius:99px}.days button em.rg{background:rgba(74,222,128,.18);color:var(--green)}.days button em.km{background:rgba(255,255,255,.08);color:var(--mute)}
+.days button[aria-pressed=true] em{background:rgba(10,37,64,.2);color:var(--bg)}
+.moon{flex:none;vertical-align:-3px}.s.lun{white-space:normal;display:flex;gap:6px;align-items:flex-start}.s.lun .moon{margin-top:2px}
 .fig{position:relative;height:clamp(260px,42vh,420px);margin-top:18px}
 .fig>svg{position:absolute;inset:0;width:100%;height:100%;touch-action:pan-y;cursor:grab;user-select:none;-webkit-user-select:none}
 h2{font-size:20px;font-weight:600;margin:0 0 10px}
@@ -85,12 +89,44 @@ button:focus-visible{outline:2px solid var(--sky);outline-offset:2px}
 */
 </script>
 <script>
+// Vietnamese lunar calendar (Hồ Ngọc Đức's algorithm), time zone +7, and moon phase.
+const LUNAR=(()=>{const F=Math.floor,PI=Math.PI;
+function jd(d,m,y){const a=F((14-m)/12),Y=y+4800-a,M=m+12*a-3;return d+F((153*M+2)/5)+365*Y+F(Y/4)-F(Y/100)+F(Y/400)-32045}
+function newMoon(k){const T=k/1236.85,T2=T*T,T3=T2*T,dr=PI/180;let J=2415020.75933+29.53058868*k+0.0001178*T2-0.000000155*T3;
+ J+=0.00033*Math.sin((166.56+132.87*T-0.009173*T2)*dr);const M=359.2242+29.10535608*k-0.0000333*T2-0.00000347*T3,Mp=306.0253+385.81691806*k+0.0107306*T2+0.00001236*T3,Fa=21.2964+390.67050646*k-0.0016528*T2-0.00000239*T3;
+ let C=(0.1734-0.000393*T)*Math.sin(M*dr)+0.0021*Math.sin(2*dr*M)-0.4068*Math.sin(Mp*dr)+0.0161*Math.sin(dr*2*Mp)-0.0004*Math.sin(dr*3*Mp)+0.0104*Math.sin(dr*2*Fa)-0.0051*Math.sin(dr*(M+Mp))-0.0074*Math.sin(dr*(M-Mp))+0.0004*Math.sin(dr*(2*Fa+M))-0.0004*Math.sin(dr*(2*Fa-M))-0.0006*Math.sin(dr*(2*Fa+Mp))+0.0010*Math.sin(dr*(2*Fa-Mp))+0.0005*Math.sin(dr*(2*Mp+M));
+ const dt=T<-11?0.001+0.000839*T+0.0002261*T2-0.00000845*T3-0.000000081*T*T3:-0.000278+0.000265*T+0.000262*T2;return J+C-dt}
+function nmDay(k,tz){return F(newMoon(k)+0.5+tz/24)}
+function sunLong(jdn,tz){const T=(jdn-2451545.5-tz/24)/36525,T2=T*T,dr=PI/180,M=357.52910+35999.05030*T-0.0001559*T2-0.00000048*T*T2,L0=280.46645+36000.76983*T+0.0003032*T2;
+ let DL=(1.914600-0.004817*T-0.000014*T2)*Math.sin(dr*M)+(0.019993-0.000101*T)*Math.sin(dr*2*M)+0.000290*Math.sin(dr*3*M);let L=(L0+DL)*dr;L-=PI*2*F(L/(PI*2));return F(L/PI*6)}
+function m11(y,tz){const off=jd(31,12,y)-2415021,k=F(off/29.530588853);let n=nmDay(k,tz);if(sunLong(n,tz)>=9)n=nmDay(k-1,tz);return n}
+function leapOff(a11,tz){const k=F((a11-2415021.076998695)/29.530588853+0.5);let last,i=1,arc=sunLong(nmDay(k+i,tz),tz);do{last=arc;i++;arc=sunLong(nmDay(k+i,tz),tz)}while(arc!=last&&i<14);return i-1}
+function toLunar(d,m,y,tz=7){const day=jd(d,m,y),k=F((day-2415021.076998695)/29.530588853);let ms=nmDay(k+1,tz);if(ms>day)ms=nmDay(k,tz);
+ let a11=m11(y,tz),b11=a11,ly;if(a11>=ms){ly=y;a11=m11(y-1,tz)}else{ly=y+1;b11=m11(y+1,tz)}
+ const ld=day-ms+1,diff=F((ms-a11)/29);let leap=false,lm=diff+11;
+ if(b11-a11>365){const lo=leapOff(a11,tz);if(diff>=lo){lm=diff+10;if(diff==lo)leap=true}}
+ if(lm>12)lm-=12;if(lm>=11&&diff<4)ly-=1;return{d:ld,m:lm,y:ly,leap}}
+const CAN=['Giáp','Ất','Bính','Đinh','Mậu','Kỷ','Canh','Tân','Nhâm','Quý'],CHI=['Tý','Sửu','Dần','Mão','Thìn','Tỵ','Ngọ','Mùi','Thân','Dậu','Tuất','Hợi'];
+const yearName=y=>CAN[(y+6)%10]+' '+CHI[(y+8)%12];
+// moon phase 0..1 (0 new, .5 full) at a moment, from the nearest preceding new moon
+function phase(t){const J=t/864e5+2440587.5;let k=F((J-2415020.75933)/29.530588853);while(newMoon(k+1)<=J)k++;while(newMoon(k)>J)k--;const a=newMoon(k),b=newMoon(k+1);return (J-a)/(b-a)}
+function phaseName(p){return p<.03||p>.97?'Trăng mới':p<.22?'Trăng lưỡi liềm đầu tháng':p<.28?'Trăng thượng huyền':p<.47?'Trăng gần tròn':p<.53?'Trăng tròn':p<.72?'Trăng khuyết dần':p<.78?'Trăng hạ huyền':'Trăng lưỡi liềm cuối tháng'}
+function moonSvg(p,s=18){const r=s/2-1,c=s/2,x=r*Math.cos(2*PI*p),rx=Math.abs(x).toFixed(2),wax=p<.5;
+ const lit=p<.03||p>.97?'':`<path d="M${c} ${c-r}A${r} ${r} 0 0 ${wax?1:0} ${c} ${c+r}A${rx} ${r} 0 0 ${wax?(x>0?0:1):(x>0?1:0)} ${c} ${c-r}Z" fill="#f4e7b5"/>`;
+ return `<svg class="moon" width="${s}" height="${s}" viewBox="0 0 ${s} ${s}" aria-hidden="true"><circle cx="${c}" cy="${c}" r="${r}" fill="#24405e" stroke="#f4e7b5" stroke-opacity=".5"/>${lit}</svg>`}
+// tide days by lunar day (rule of thumb used in Vietnam)
+const tideKind=d=>(d>=29||d<=3||(d>=14&&d<=18))?'Nước rong':((d>=7&&d<=10)||(d>=22&&d<=25))?'Nước kém':'';
+return{toLunar,yearName,phase,phaseName,moonSvg,tideKind}})();
+</script>
+<script>
 {
 const TZ='Asia/Ho_Chi_Minh';
 const $=id=>document.getElementById(id);
 const fT=t=>new Intl.DateTimeFormat('vi-VN',{timeZone:TZ,hour:'2-digit',minute:'2-digit',hour12:false}).format(t);
 const fD=t=>new Intl.DateTimeFormat('vi-VN',{timeZone:TZ,weekday:'short',day:'numeric',month:'numeric'}).format(t);
 const dayKey=t=>new Intl.DateTimeFormat('en-CA',{timeZone:TZ}).format(t);
+const luOf=t=>{const[y,mo,d]=dayKey(t).split('-').map(Number);return LUNAR.toLunar(d,mo,y)};
+const luTxt=t=>{const l=luOf(t);return l.d+'/'+l.m+(l.leap?' nhuận':'')};
 const m=v=>v.toFixed(2)+' m';
 let data=null,ex=[];
 
@@ -125,6 +161,7 @@ function render(){
   const rel=t=>{const mn=Math.round((t-now)/60e3);return 'còn '+(mn>=60?Math.floor(mn/60)+' giờ ':'')+(mn%60)+' phút'};
   $('where').textContent='Cần Giờ · dự báo từ trạm đo triều Vũng Tàu, đã chỉnh giờ và mực nước cho chỗ của bạn';
   $('status').innerHTML=`
+   <div class="card"><div class="k">Âm lịch hôm nay</div><div class="v">${luTxt(now)}</div><div class="s lun">${LUNAR.moonSvg(LUNAR.phase(now),16)}<span>${LUNAR.phaseName(LUNAR.phase(now))}${LUNAR.tideKind(luOf(now).d)?' · '+LUNAR.tideKind(luOf(now).d):''}</span></div></div>
    <div class="card"><div class="k">Hiện tại</div><div class="v ${rising?'up':'down'}">${rising?'Đang lên ↑':'Đang xuống ↓'}</div><div class="s">${m(lv)} lúc ${fT(now)}</div></div>
    ${nh?`<div class="card"><div class="k">Nước lớn tới</div><div class="v">${fT(nh.t)}</div><div class="s">${m(nh.v)} · ${rel(nh.t)}</div></div>`:''}
    ${nl?`<div class="card"><div class="k">Nước ròng tới</div><div class="v">${fT(nl.t)}</div><div class="s">${m(nl.v)} · ${rel(nl.t)}</div></div>`:''}`;
@@ -154,7 +191,7 @@ const home=()=>Math.floor(Date.now()/HRS)*HRS-3*HRS;
 const midnight=i=>+new Date(dayKey(Date.now()+i*864e5)+'T00:00:00+07:00');
 function goDay(i){vs=i?midnight(i):home();pick=null;draw()}
 function dayPills(){let h='';for(let i=0;i<8;i++){const t=midnight(i);if(data&&t+12*HRS>data.pts[data.pts.length-1][0])break;const l=fD(t).split(', ');
-  h+=`<button data-i="${i}"><b>${i?l[0]:'Hôm nay'}</b><span>${l[1]||''}</span></button>`}$('days').innerHTML=h;
+  const lu=luOf(t),k=LUNAR.tideKind(lu.d);h+=`<button data-i="${i}" title="${LUNAR.phaseName(LUNAR.phase(t+12*HRS))}${k?' · '+k:''}"><b>${i?l[0]:'Hôm nay'}</b><span>${l[1]||''}</span><span class="lu">${LUNAR.moonSvg(LUNAR.phase(t+12*HRS),14)}${lu.d}/${lu.m}</span>${k?`<em class="${k==='Nước rong'?'rg':'km'}">${k}</em>`:''}</button>`}$('days').innerHTML=h;
   $('days').querySelectorAll('button').forEach(b=>b.addEventListener('click',()=>goDay(+b.dataset.i)))}
 let pick=null,sc=null;
 function draw(){
@@ -172,15 +209,15 @@ function draw(){
   let g='<defs><linearGradient id="w" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#8fd3ff" stop-opacity=".55"/><stop offset="1" stop-color="#8fd3ff" stop-opacity=".04"/></linearGradient></defs>';
   // hourly ticks; label every k hours so labels never touch
   let ml='',ds=[];const pxh=(W-L-R)/((t1-t0)/HR),k=[1,2,3,6,12,24].find(n=>n*pxh>=30)||24;
-  const dl=t=>24*pxh<90?fD(t).split(',')[0]:fD(t);
+  const dl=(t,x)=>24*pxh<90?fD(t).split(',')[0]:fD(t)+(W-R-x>200?' · '+luTxt(t)+' ÂL':'');
   const hr=t=>+new Intl.DateTimeFormat('en-GB',{timeZone:TZ,hour:'2-digit',hourCycle:'h23'}).format(t);
   for(let t=Math.ceil(t0/HR)*HR;t<=t1;t+=HR){const x=X(t),h=hr(t),mid=h===0;
     if(mid){ds.push(x);g+=`<line x1="${x}" x2="${x}" y1="${T}" y2="${H-2}" stroke="rgba(255,255,255,.28)"/>`}else g+=`<line x1="${x}" x2="${x}" y1="${H-B}" y2="${H-B+(h%k?3:6)}" stroke="rgba(255,255,255,.3)"/>`;
     if(pxh>=6&&!mid)g+=`<line x1="${x}" x2="${x}" y1="${T}" y2="${H-B}" stroke="rgba(255,255,255,${h%k?.03:.07})"/>`;
     if(h%k===0)g+=`<text x="${x}" y="${H-B+19}" fill="#dbe8f3" font-size="12" text-anchor="middle">${h}h</text>`;
-    if(mid&&x<W-(24*pxh<90?40:80))g+=`<text x="${x+6}" y="${H-6}" fill="#dbe8f3" font-size="12" font-weight="600">${dl(t)}</text>`}
+    if(mid&&x<W-(24*pxh<90?40:80))g+=`<text x="${x+6}" y="${H-6}" fill="#dbe8f3" font-size="12" font-weight="600">${dl(t,x)}</text>`}
   {const ed=[L,...ds,W-R];let bd='';for(let i=0;i<ed.length-1;i++)if(i%2===(ds.length&&ds[0]-L<1?0:1))bd+=`<rect x="${ed[i]}" y="${T}" width="${ed[i+1]-ed[i]}" height="${H-T}" fill="rgba(255,255,255,.07)"/>`;g=g.replace('</defs>','</defs>'+bd);}
-  let fm=Math.ceil(t0/HR)*HR;while(fm<t1&&hr(fm)!==0)fm+=HR;if(hr(t0)!==0&&X(fm)-L>(24*pxh<90?50:90))g+=`<text x="${L+6}" y="${H-6}" fill="#dbe8f3" font-size="12" font-weight="600">${dl(t0)}</text>`;
+  let fm=Math.ceil(t0/HR)*HR;while(fm<t1&&hr(fm)!==0)fm+=HR;if(hr(t0)!==0&&X(fm)-L>(24*pxh<90?50:90))g+=`<text x="${L+6}" y="${H-6}" fill="#dbe8f3" font-size="12" font-weight="600">${dl(t0,L)}</text>`;
   // y ticks
   const step=(vmax-vmin)>3?1:.5;for(let v=Math.ceil(vmin/step)*step;v<=vmax;v+=step){const y=Y(v);
     g+=`<line x1="${L}" x2="${W-R}" y1="${y}" y2="${y}" stroke="rgba(255,255,255,.07)"/><text x="${L-6}" y="${y+4}" fill="#9fb6cc" font-size="12" text-anchor="end">${v.toFixed(step<1?1:0)}m</text>`}
