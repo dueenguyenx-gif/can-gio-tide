@@ -49,6 +49,10 @@ h1{font-weight:300;font-size:clamp(32px,6vw,48px);line-height:1.05;margin:0}
 .days button em{font-style:normal;font-size:11px;margin-top:2px;padding:0 6px;border-radius:99px}.days button em.rg{background:rgba(74,222,128,.18);color:var(--green)}.days button em.km{background:rgba(255,255,255,.08);color:var(--mute)}
 .days button[aria-pressed=true] em{background:rgba(10,37,64,.2);color:var(--bg)}
 .moon{flex:none;vertical-align:-3px}.s.lun{white-space:normal;display:flex;gap:6px;align-items:flex-start}.s.lun .moon{margin-top:2px}
+.wx{position:relative;height:0}.wx.on{height:64px}.wx>svg{position:absolute;inset:0;width:100%;height:100%}
+.wxh{display:flex;flex-wrap:wrap;justify-content:space-between;gap:4px 12px;margin-top:10px;color:var(--mute);font-size:13px}
+a.btn{display:inline-flex;align-items:center;min-height:44px;padding:0 16px;border-radius:10px;border:1px solid var(--line);background:rgba(255,255,255,.06);color:var(--ink);text-decoration:none}
+a.btn:focus-visible{outline:2px solid var(--sky);outline-offset:2px}
 .fig{position:relative;height:clamp(260px,42vh,420px);margin-top:18px}
 .fig>svg{position:absolute;inset:0;width:100%;height:100%;touch-action:pan-y;cursor:grab;user-select:none;-webkit-user-select:none}
 h2{font-size:20px;font-weight:600;margin:0 0 10px}
@@ -74,7 +78,9 @@ button:focus-visible{outline:2px solid var(--sky);outline-offset:2px}
   <div class="days" id="days" role="group" aria-label="Chọn ngày"></div>
   <p class="note" style="margin:10px 0 0">Kéo ngang biểu đồ để xem giờ khác. Chạm vào biểu đồ để xem mực nước lúc đó.</p>
   <div class="fig"><svg id="chart" role="img" aria-label="Biểu đồ mực nước triều theo giờ"></svg></div>
-  <div class="bar"><button id="refresh">Làm mới</button><span id="upd"></span></div>
+  <div class="wxh" id="wxh" hidden><span>Gió (km/h) và sóng biển · dự báo Open-Meteo</span><span id="wxs"></span></div>
+  <div class="wx"><svg id="wx" aria-label="Gió và sóng theo giờ"></svg></div>
+  <div class="bar"><button id="refresh">Làm mới</button><a class="btn" id="windy" href="https://www.windy.com/?wind,10.383,106.933,11" target="_blank" rel="noopener">Mở Windy ↗</a><span id="upd"></span></div>
 </div>
 <div class="band">
 
@@ -233,9 +239,9 @@ function draw(){
   if(now>t0&&now<t1){const x=X(now),y=Y(levelAt(all,now));
     g+=`<line x1="${x}" x2="${x}" y1="${T}" y2="${H-B}" stroke="#ff5c8a" stroke-width="1.5"/><circle cx="${x}" cy="${y}" r="6" fill="#ff5c8a" stroke="#0a2540" stroke-width="2"/><text x="${x+(x>W-60?-6:6)}" y="${T+2}" fill="#ff5c8a" font-size="12" text-anchor="${x>W-60?'end':'start'}">bây giờ</text>`}
   if(pick!==null&&(pick<t0||pick>t1))pick=null;
-  if(pick!==null){const x=X(pick),v=levelAt(all,pick),y=Y(v),tx=`${fT(pick)} · ${v.toFixed(2).replace('.',',')} m`,bw=tx.length*7+16,bx=Math.max(L,Math.min(W-R-bw,x-bw/2)),by=y-44<T?y+14:y-44;
-    g+=`<line x1="${x}" x2="${x}" y1="${T}" y2="${H-B}" stroke="#fff" stroke-dasharray="3 3" stroke-opacity=".7"/><circle cx="${x}" cy="${y}" r="6" fill="#fff" stroke="#0a2540" stroke-width="2"/><rect x="${bx}" y="${by}" width="${bw}" height="28" rx="8" fill="#fff"/><text x="${bx+bw/2}" y="${by+19}" fill="#0a2540" font-size="13" font-weight="600" text-anchor="middle">${tx}</text>`}
-  sc={L,R,W,t0,t1};
+  if(pick!==null){const x=X(pick),v=levelAt(all,pick),y=Y(v),tx=`${fT(pick)} · ${v.toFixed(2).replace('.',',')} m`,w2=wxAt(pick),bw=Math.max(tx.length,w2.length)*7+16,bh=w2?46:28,bx=Math.max(L,Math.min(W-R-bw,x-bw/2)),by=y-bh-16<T?y+14:y-bh-16;
+    g+=`<line x1="${x}" x2="${x}" y1="${T}" y2="${H-B}" stroke="#fff" stroke-dasharray="3 3" stroke-opacity=".7"/><circle cx="${x}" cy="${y}" r="6" fill="#fff" stroke="#0a2540" stroke-width="2"/><rect x="${bx}" y="${by}" width="${bw}" height="${bh}" rx="8" fill="#fff"/><text x="${bx+bw/2}" y="${by+19}" fill="#0a2540" font-size="13" font-weight="600" text-anchor="middle">${tx}</text>${w2?`<text x="${bx+bw/2}" y="${by+37}" fill="#3b5670" font-size="12" text-anchor="middle">${w2}</text>`:''}`}
+  sc={L,R,W,t0,t1};drawWx(t0,t1,L,R);
   svg.innerHTML=g;
 }
 function pickAt(ev){if(!sc)return;const r=svg.getBoundingClientRect(),x=ev.clientX-r.left;
@@ -252,10 +258,44 @@ svg.addEventListener('pointercancel',()=>{drag=null});
 svg.addEventListener('pointerleave',e=>{if(e.pointerType==='mouse'){pick=null;draw()}});
 
 const ro=new ResizeObserver(draw);ro.observe(svg);
-$('refresh').addEventListener('click',load);
+$('refresh').addEventListener('click',()=>{load();loadWx()});
 setInterval(()=>data&&render(),60e3);
 document.addEventListener('visibilitychange',()=>{if(!document.hidden&&data)render()});
-load();
+// ---- Wind and waves from Open-Meteo (free, needs internet; the tide part never does) ----
+let wx=null;
+try{const c=JSON.parse(localStorage.getItem('cg-wx'));if(c&&c.t)wx=c}catch(e){}
+async function loadWx(){
+  try{
+    const q='latitude=10.38&longitude=106.95&timeformat=unixtime&timezone=Asia%2FHo_Chi_Minh&past_days=2&forecast_days=8';
+    const [a,b]=await Promise.all([
+      fetch('https://api.open-meteo.com/v1/forecast?'+q+'&hourly=wind_speed_10m,wind_gusts_10m,wind_direction_10m&wind_speed_unit=kmh').then(r=>{if(!r.ok)throw 0;return r.json()}),
+      fetch('https://marine-api.open-meteo.com/v1/marine?'+q+'&hourly=wave_height').then(r=>r.ok?r.json():null).catch(()=>null)]);
+    const t=a.hourly.time.map(x=>x*1000),wv={};
+    if(b&&b.hourly)b.hourly.time.forEach((x,i)=>{wv[x*1000]=b.hourly.wave_height[i]});
+    wx={t,ws:a.hourly.wind_speed_10m,wg:a.hourly.wind_gusts_10m,wd:a.hourly.wind_direction_10m,wh:t.map(x=>wv[x]??null),at:Date.now()};
+    try{localStorage.setItem('cg-wx',JSON.stringify(wx))}catch(e){}
+  }catch(e){}
+  draw();
+}
+function wxIdx(t){if(!wx)return -1;const i=Math.round((t-wx.t[0])/HRS);return i>=0&&i<wx.t.length&&wx.ws[i]!=null?i:-1}
+function wxAt(t){const i=wxIdx(t);if(i<0)return '';const h=wx.wh[i];return `gió ${Math.round(wx.ws[i])} km/h, giật ${Math.round(wx.wg[i])}${h!=null?' · sóng '+h.toFixed(1).replace('.',',')+' m':''}`}
+const wcol=v=>v<20?'#4ade80':v<30?'#f7e463':'#ff5c8a';
+function drawWx(t0,t1,L,R){
+  const s=$('wx'),box=s.parentNode,ok=wx&&wxIdx(t0+HRS)>=0;
+  box.classList.toggle('on',!!ok);$('wxh').hidden=!ok;if(!ok){s.innerHTML='';return}
+  const W=s.clientWidth,X=t=>L+(t-t0)/(t1-t0)*(W-L-R),pxh=(W-L-R)/((t1-t0)/HRS),k=[1,2,3,4,6].find(n=>n*pxh>=30)||6;
+  let g=`<text x="${L-6}" y="22" fill="#9fb6cc" font-size="11" text-anchor="end">gió</text><text x="${L-6}" y="52" fill="#9fb6cc" font-size="11" text-anchor="end">sóng</text>`;
+  for(let t=Math.ceil(t0/HRS)*HRS;t<=t1;t+=HRS){const i=wxIdx(t);if(i<0)continue;
+    const h=+new Intl.DateTimeFormat('en-GB',{timeZone:TZ,hour:'2-digit',hourCycle:'h23'}).format(t);if(h%k)continue;
+    const x=X(t),v=wx.ws[i],c=wcol(v);if(x-L<12||W-R-x<8)continue;
+    // arrow points where the wind blows to (direction is where it comes from)
+    g+=`<g transform="translate(${x} 9) rotate(${wx.wd[i]+180})"><path d="M0 -6 L4 3 L0 1 L-4 3Z" fill="${c}"/></g><text x="${x}" y="30" fill="${c}" font-size="12" font-weight="600" text-anchor="middle">${Math.round(v)}</text>`;
+    const wh=wx.wh[i];if(wh!=null)g+=`<text x="${x}" y="52" fill="#8fd3ff" font-size="12" text-anchor="middle">${wh.toFixed(1).replace('.',',')}</text>`}
+  s.innerHTML=g;
+  const age=Math.round((Date.now()-wx.at)/60e3);$('wxs').textContent=age>90?'cập nhật '+fT(wx.at)+', '+fD(wx.at):'';
+}
+setInterval(loadWx,60*60e3);
+load();loadWx();
 }
 </script>
 <script>if('serviceWorker' in navigator&&location.protocol==='https:')navigator.serviceWorker.register('sw.js').catch(()=>{})</script>
