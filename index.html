@@ -42,8 +42,11 @@ h1{font-weight:300;font-size:clamp(32px,6vw,48px);line-height:1.05;margin:0}
 .nowl{position:absolute;top:-2px;bottom:-2px;width:2px;background:var(--pink)}
 .ax{position:relative;height:16px;font-size:12px;color:var(--mute)}.ax span{position:absolute;transform:translateX(-50%)}.ax span:first-child{transform:none}.ax span:last-child{transform:translateX(-100%)}
 .sw{display:inline-block;width:14px;height:10px;border-radius:3px;background:var(--green);vertical-align:middle}.sw.nowm{width:3px;background:var(--pink)}
+.days{display:flex;gap:6px;margin-top:20px;overflow-x:auto;padding-bottom:4px;scrollbar-width:none}.days::-webkit-scrollbar{display:none}
+.days button{flex:none;display:flex;flex-direction:column;align-items:center;justify-content:center;min-height:52px;min-width:64px;padding:4px 10px;line-height:1.15;font-size:14px}
+.days button span{font-size:12px;color:var(--mute)}.days button[aria-pressed=true]{background:var(--sky);color:var(--bg);border-color:var(--sky)}.days button[aria-pressed=true] span{color:var(--bg)}
 .fig{position:relative;height:clamp(260px,42vh,420px);margin-top:18px}
-.fig>svg{position:absolute;inset:0;width:100%;height:100%;touch-action:pan-y;cursor:crosshair}
+.fig>svg{position:absolute;inset:0;width:100%;height:100%;touch-action:pan-y;cursor:grab;user-select:none;-webkit-user-select:none}
 h2{font-size:20px;font-weight:600;margin:0 0 10px}
 table{width:100%;border-collapse:collapse;font-variant-numeric:tabular-nums}
 td,th{padding:8px 6px;border-bottom:1px solid var(--line);text-align:left;white-space:nowrap}
@@ -64,7 +67,8 @@ button:focus-visible{outline:2px solid var(--sky);outline-offset:2px}
   <h1>Thủy triều Cần Giờ</h1>
   <p class="sub" id="where">Đang tính thủy triều…</p>
   <div class="status" id="status"></div>
-  <p class="note" style="margin:20px 0 0">Chạm hoặc kéo trên biểu đồ để xem mực nước ở thời điểm bất kỳ.</p>
+  <div class="days" id="days" role="group" aria-label="Chọn ngày"></div>
+  <p class="note" style="margin:10px 0 0">Kéo ngang biểu đồ để xem giờ khác. Chạm vào biểu đồ để xem mực nước lúc đó.</p>
   <div class="fig"><svg id="chart" role="img" aria-label="Biểu đồ mực nước triều theo giờ"></svg></div>
   <div class="bar"><button id="refresh">Làm mới</button><span id="upd"></span></div>
 </div>
@@ -95,12 +99,12 @@ const off=60,hoff=-0.5; // your spot: 60 min later and 0.5 m lower than Vũng T�
 function load(){
   try{
     const S=window.VT,now=Date.now(),H=3600e3,o=off*60e3;
-    const a=new Date(Math.floor(now/H)*H-24*H-o),b=new Date(a.getTime()+5*24*H);
+    const a=new Date(Math.floor(now/H)*H-24*H-o),b=new Date(a.getTime()+9*24*H);
     const tl=S.getTimelinePrediction({start:a,end:b,timeFidelity:600}).timeline;
     const xs=S.getExtremesPrediction({start:a,end:b}).extremes;
     data={pts:tl.map(q=>[+new Date(q.time)+o,q.level+hoff]),at:now};
     ex=xs.map(e=>({t:+new Date(e.time)+o,v:e.level+hoff,hi:e.high}));
-    render();
+    dayPills();render();
   }catch(e){$('upd').className='err';$('upd').textContent='Không tính được thủy triều: '+e.message}
 }
 
@@ -145,16 +149,21 @@ function render(){
 }
 
 const svg=$('chart');
-const span=24;
-function setSpan(v){span=v;try{localStorage.setItem('cg-span',v)}catch(e){}
-  document.querySelectorAll('#spans button').forEach(b=>b.setAttribute('aria-pressed',+b.dataset.h===v));draw()}
+const span=24,HRS=3600e3;let vs=null; // vs = start of the 24 h view
+const home=()=>Math.floor(Date.now()/HRS)*HRS-3*HRS;
+const midnight=i=>+new Date(dayKey(Date.now()+i*864e5)+'T00:00:00+07:00');
+function goDay(i){vs=i?midnight(i):home();pick=null;draw()}
+function dayPills(){let h='';for(let i=0;i<8;i++){const t=midnight(i);if(data&&t+12*HRS>data.pts[data.pts.length-1][0])break;const l=fD(t).split(', ');
+  h+=`<button data-i="${i}"><b>${i?l[0]:'Hôm nay'}</b><span>${l[1]||''}</span></button>`}$('days').innerHTML=h;
+  $('days').querySelectorAll('button').forEach(b=>b.addEventListener('click',()=>goDay(+b.dataset.i)))}
 let pick=null,sc=null;
 function draw(){
   if(!data)return;
   const W=svg.clientWidth,H=svg.clientHeight,small=W<520,now=Date.now(),HR=3600e3;
-  const all=data.pts,lead=span===24?3:span===72?12:24;
-  let t0=Math.floor(now/HR)*HR-lead*HR,t1=t0+span*HR;
-  t0=Math.max(t0,all[0][0]);t1=Math.min(t1,all[all.length-1][0]);
+  const all=data.pts;if(vs===null)vs=home();
+  vs=Math.max(all[0][0],Math.min(all[all.length-1][0]-span*HR,vs));
+  const t0=vs,t1=vs+span*HR;
+  {const c=dayKey(t0+3*HR);$('days').querySelectorAll('button').forEach(b=>b.setAttribute('aria-pressed',dayKey(midnight(+b.dataset.i))===c))}
   const p=all.filter(q=>q[0]>=t0&&q[0]<=t1),xs=ex.filter(e=>e.t>=t0&&e.t<=t1);
   const L=small?34:44,R=10,T=18,B=44;
   let vmin=Math.min(...p.map(x=>x[1])),vmax=Math.max(...p.map(x=>x[1]));const pad=(vmax-vmin)*.12||.2;vmin-=pad;vmax+=pad;
@@ -194,8 +203,15 @@ function draw(){
 }
 function pickAt(ev){if(!sc)return;const r=svg.getBoundingClientRect(),x=ev.clientX-r.left;
   if(x<sc.L||x>sc.W-sc.R)return;pick=sc.t0+(x-sc.L)/(sc.W-sc.L-sc.R)*(sc.t1-sc.t0);pick=Math.round(pick/60e3)*60e3;draw()}
-svg.addEventListener('pointerdown',e=>{svg.setPointerCapture(e.pointerId);pickAt(e)});
-svg.addEventListener('pointermove',e=>{if(e.buttons||e.pointerType==='mouse')pickAt(e)});
+// drag sideways = move through time; tap = read the height at that moment
+let drag=null;
+svg.addEventListener('pointerdown',e=>{svg.setPointerCapture(e.pointerId);drag={x:e.clientX,vs:vs,moved:false}});
+svg.addEventListener('pointermove',e=>{
+  if(drag){const dx=e.clientX-drag.x;if(Math.abs(dx)>6)drag.moved=true;
+    if(drag.moved&&sc){vs=drag.vs-dx/(sc.W-sc.L-sc.R)*(sc.t1-sc.t0);pick=null;draw()}}
+  else if(e.pointerType==='mouse')pickAt(e)});
+svg.addEventListener('pointerup',e=>{if(drag&&!drag.moved)pickAt(e);drag=null});
+svg.addEventListener('pointercancel',()=>{drag=null});
 svg.addEventListener('pointerleave',e=>{if(e.pointerType==='mouse'){pick=null;draw()}});
 
 const ro=new ResizeObserver(draw);ro.observe(svg);
