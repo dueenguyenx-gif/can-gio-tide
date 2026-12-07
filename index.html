@@ -135,7 +135,7 @@ const off=60,hoff=-0.5; // your spot: 60 min later and 0.5 m lower than Vũng T�
 function load(){
   try{
     const S=window.VT,now=Date.now(),H=3600e3,o=off*60e3;
-    const a=new Date(Math.floor(now/H)*H-24*H-o),b=new Date(a.getTime()+9*24*H);
+    const a=new Date(Math.floor(now/H)*H-48*H-o),b=new Date(a.getTime()+10*24*H);
     const tl=S.getTimelinePrediction({start:a,end:b,timeFidelity:600}).timeline;
     const xs=S.getExtremesPrediction({start:a,end:b}).extremes;
     data={pts:tl.map(q=>[+new Date(q.time)+o,q.level+hoff]),at:now};
@@ -190,8 +190,8 @@ const span=24,HRS=3600e3;let vs=null; // vs = start of the 24 h view
 const home=()=>Math.floor(Date.now()/HRS)*HRS-3*HRS;
 const midnight=i=>+new Date(dayKey(Date.now()+i*864e5)+'T00:00:00+07:00');
 function goDay(i){vs=i?midnight(i):home();pick=null;draw()}
-function dayPills(){let h='';for(let i=0;i<8;i++){const t=midnight(i);if(data&&t+12*HRS>data.pts[data.pts.length-1][0])break;const l=fD(t).split(', ');
-  const lu=luOf(t),k=LUNAR.tideKind(lu.d);h+=`<button data-i="${i}" title="${LUNAR.phaseName(LUNAR.phase(t+12*HRS))}${k?' · '+k:''}"><b>${i?l[0]:'Hôm nay'}</b><span>${l[1]||''}</span><span class="lu">${LUNAR.moonSvg(LUNAR.phase(t+12*HRS),14)}${lu.d}/${lu.m}</span>${k?`<em class="${k==='Nước rong'?'rg':'km'}">${k}</em>`:''}</button>`}$('days').innerHTML=h;
+function dayPills(){let h='';for(let i=-1;i<8;i++){const t=midnight(i);if(data&&t+12*HRS>data.pts[data.pts.length-1][0])break;const l=fD(t).split(', ');
+  const lu=luOf(t),k=LUNAR.tideKind(lu.d);h+=`<button data-i="${i}" title="${LUNAR.phaseName(LUNAR.phase(t+12*HRS))}${k?' · '+k:''}"><b>${i===0?'Hôm nay':i===-1?'Hôm qua':l[0]}</b><span>${l[1]||''}</span><span class="lu">${LUNAR.moonSvg(LUNAR.phase(t+12*HRS),14)}${lu.d}/${lu.m}</span>${k?`<em class="${k==='Nước rong'?'rg':'km'}">${k}</em>`:''}</button>`}$('days').innerHTML=h;
   $('days').querySelectorAll('button').forEach(b=>b.addEventListener('click',()=>goDay(+b.dataset.i)))}
 let pick=null,sc=null;
 function draw(){
